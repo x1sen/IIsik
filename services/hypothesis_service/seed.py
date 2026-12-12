@@ -6,6 +6,9 @@ import sqlite3
 def seed_hypothesis_db(conn: sqlite3.Connection) -> None:
     cur = conn.execute("SELECT COUNT(*) FROM hypotheses")
     if cur.fetchone()[0] > 0:
+        conn.execute("UPDATE hypotheses SET status = 'IN_BACKLOG' WHERE id = 'hyp-002' AND status = 'CONFIRMED'")
+        conn.execute("INSERT INTO hypothesis_templates (id, hypothesis_id, if_action, then_result, because_assumption) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM hypotheses WHERE id = 'hyp-003') AND NOT EXISTS (SELECT 1 FROM hypothesis_templates WHERE hypothesis_id = 'hyp-003' OR id = 'tmpl-003')", ('tmpl-003', 'hyp-003', 'подставлять реквизиты контрагента по УНП', 'время заполнения платёжного поручения сократится на 40%', 'клиенты вручную вводят реквизиты контрагента'))
+        conn.commit()
         return
 
     conn.executemany(
@@ -29,7 +32,7 @@ def seed_hypothesis_db(conn: sqlite3.Connection) -> None:
                 "hyp-002",
                 "Кэшбэк-подсказки при оплате картой в приложении",
                 "Отображение категорий повышенного кэшбэка на главном экране увеличит оборот по картам.",
-                "CONFIRMED",
+                "IN_BACKLOG",
                 "P1",
                 120.0,
                 "prod-002",
@@ -106,4 +109,5 @@ def seed_hypothesis_db(conn: sqlite3.Connection) -> None:
             ),
         ],
     )
+    conn.execute("INSERT INTO hypothesis_templates (id, hypothesis_id, if_action, then_result, because_assumption) SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM hypotheses WHERE id = 'hyp-003') AND NOT EXISTS (SELECT 1 FROM hypothesis_templates WHERE hypothesis_id = 'hyp-003' OR id = 'tmpl-003')", ('tmpl-003', 'hyp-003', 'подставлять реквизиты контрагента по УНП', 'время заполнения платёжного поручения сократится на 40%', 'клиенты вручную вводят реквизиты контрагента'))
     conn.commit()

@@ -2,23 +2,28 @@
 
 from __future__ import annotations
 
+from datetime import date
+import re
 from typing import Optional
 
 import strawberry
 from strawberry.types import Info
 
-from gateway.clients.mocks import ServiceClients
+from gateway.clients.container import ServiceClients
+from shared.exceptions import ValidationError
 from gateway.types import (
     ActivityLogType,
     DashboardMetricType,
     DuplicateCandidateType,
     FindDuplicatesInput,
+    HypothesisFilterInput,
     HypothesisStatus,
     HypothesisType,
     IdeaType,
     NotificationType,
     Priority,
     ProductType,
+    ResearchFilterInput,
     ResearchStatus,
     ResearchType,
     RoadmapItemType,
@@ -69,10 +74,18 @@ def resolve_hypotheses(
     info: Info,
     product_id: Optional[strawberry.ID] = None,
     status: Optional[HypothesisStatus] = None,
+    filter: Optional[HypothesisFilterInput] = None,
 ) -> list[HypothesisType]:
+    if filter is not None:
+        product_id = filter.product_id or product_id
+        status = filter.status or status
     items = _clients(info).hypothesis.list_hypotheses(
         product_id=str(product_id) if product_id else None,
         status=status.value if status else None,
+        priority=filter.priority.value if filter and filter.priority else None,
+        owner_id=filter.owner_id if filter else None,
+        min_rice_score=filter.min_rice_score if filter else None,
+        search=filter.search if filter else None,
     )
     return [_map_hypothesis(h) for h in items]
 
@@ -102,16 +115,37 @@ def resolve_research(info: Info, id: strawberry.ID) -> ResearchType:
 
 
 def resolve_researches(
-    info: Info, hypothesis_id: Optional[strawberry.ID] = None
+    info: Info, hypothesis_id: Optional[strawberry.ID] = None,
+    filter: Optional[ResearchFilterInput] = None,
 ) -> list[ResearchType]:
+    if filter is not None:
+        hypothesis_id = filter.hypothesis_id or hypothesis_id
     items = _clients(info).research.list_researches(
-        hypothesis_id=str(hypothesis_id) if hypothesis_id else None
+        hypothesis_id=hypothesis_id,
+        status=filter.status.value if filter and filter.status else None,
+        assignee_id=filter.assignee_id if filter else None,
     )
     return [_map_research(r) for r in items]
 
 
-def resolve_roadmap(info: Info) -> list[RoadmapItemType]:
-    items = _clients(info).roadmap.list_roadmap()
+def resolve_roadmap(
+    info: Info, product_id: strawberry.ID, quarter: Optional[str] = None
+) -> list[RoadmapItemType]:
+    clients = _clients(info)
+    start = end = None
+    if quarter is not None:
+        match = re.fullmatch(r"([0-9]{4})-Q([1-4])", quarter)
+        if not match or not 1 <= int(match[1]) <= 9998:
+            raise ValidationError("quarter must have the format YYYY-Q1 through YYYY-Q4")
+        year, number = map(int, match.groups())
+        start = date(year, 3 * number - 2, 1)
+        end = date(year + 1, 1, 1) if number == 4 else date(year, 3 * number + 1, 1)
+    hypothesis_ids = {h.id for h in clients.hypothesis.list_hypotheses(product_id=product_id)}
+    items = [
+        item for item in clients.roadmap.list_roadmap()
+        if item.hypothesis_id in hypothesis_ids
+        and (start is None or item.start_date < end.isoformat() and item.end_date >= start.isoformat())
+    ]
     return [
         RoadmapItemType(
             id=strawberry.ID(i.id),
@@ -210,8 +244,8 @@ def resolve_users(info: Info) -> list[UserType]:
     ]
 
 
-def resolve_ideas(info: Info) -> list[IdeaType]:
-    items = _clients(info).idea_portal.list_ideas()
+def resolve_ideas(info: Info, product_id: Optional[strawberry.ID] = None) -> list[IdeaType]:
+    items = _clients(info).idea_portal.list_ideas(product_id=product_id)
     return [
         IdeaType(
             id=strawberry.ID(i.id),
@@ -229,11 +263,36 @@ def resolve_ideas(info: Info) -> list[IdeaType]:
 
 
 def resolve_activity_logs(
-    info: Info, entity_type: str, entity_id: strawberry.ID
+    info: Info, entity_type: Optional[str] = None, entity_id: Optional[strawberry.ID] = None,
+    product_id: Optional[strawberry.ID] = None,
 ) -> list[ActivityLogType]:
-    items = _clients(info).audit.list_activity_logs(
-        entity_type=entity_type, entity_id=str(entity_id)
-    )
+    clients = _clients(info)
+    items = clients.audit.list_activity_logs(entity_type=entity_type, entity_id=entity_id)
+    if product_id is not None and items:
+        types = {log.entity_type for log in items}
+        entities = {"PRODUCT": {product_id}}
+        if types & {"HYPOTHESIS", "RESEARCH", "REPORT", "ROADMAP_ITEM"}:
+            entities["HYPOTHESIS"] = {
+                h.id for h in clients.hypothesis.list_hypotheses(product_id=product_id)
+            }
+        if types & {"RESEARCH", "REPORT"}:
+            entities["RESEARCH"] = {
+                r.id for r in clients.research.list_researches()
+                if r.hypothesis_id in entities["HYPOTHESIS"]
+            }
+        if "REPORT" in types:
+            entities["REPORT"] = {
+                report.id for research_id in entities["RESEARCH"]
+                if (report := clients.report.get_report_by_research(research_id)) is not None
+            }
+        if "ROADMAP_ITEM" in types:
+            entities["ROADMAP_ITEM"] = {
+                item.id for item in clients.roadmap.list_roadmap()
+                if item.hypothesis_id in entities["HYPOTHESIS"]
+            }
+        if "IDEA" in types:
+            entities["IDEA"] = {idea.id for idea in clients.idea_portal.list_ideas(product_id)}
+        items = [log for log in items if log.entity_id in entities.get(log.entity_type, ())]
     return [
         ActivityLogType(
             id=strawberry.ID(l.id),

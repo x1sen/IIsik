@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 from gateway.clients.interfaces import (
     AnalyticsClient,
@@ -19,55 +18,22 @@ from gateway.clients.interfaces import (
     RoadmapClient,
     UserClient,
 )
-from services.analytics_service.config import AnalyticsServiceConfig
-from services.analytics_service.repository import AnalyticsRepository
-from services.analytics_service.seed import seed_analytics_db
-from services.analytics_service.service import AnalyticsService
-from services.audit_service.config import AuditServiceConfig
-from services.audit_service.repository import AuditRepository
-from services.audit_service.seed import seed_audit_db
-from services.audit_service.service import AuditService
-from services.file_storage_service.config import FileStorageServiceConfig
-from services.file_storage_service.repository import FileStorageRepository
-from services.file_storage_service.seed import seed_file_storage_db
-from services.file_storage_service.service import FileStorageService
-from services.hypothesis_service.config import HypothesisServiceConfig
-from services.hypothesis_service.repository import HypothesisRepository
-from services.hypothesis_service.seed import seed_hypothesis_db
-from services.hypothesis_service.service import HypothesisService
-from services.idea_portal_service.config import IdeaPortalServiceConfig
-from services.idea_portal_service.repository import IdeaPortalRepository
-from services.idea_portal_service.seed import seed_idea_db
-from services.idea_portal_service.service import IdeaPortalService
-from services.integration_service.config import IntegrationServiceConfig
-from services.integration_service.repository import IntegrationRepository
-from services.integration_service.seed import seed_integration_db
-from services.integration_service.service import IntegrationService
-from services.notification_service.config import NotificationServiceConfig
-from services.notification_service.repository import NotificationRepository
-from services.notification_service.seed import seed_notification_db
-from services.notification_service.service import NotificationService
-from services.product_service.config import ProductServiceConfig
-from services.product_service.repository import ProductRepository
-from services.product_service.seed import seed_product_db
-from services.product_service.service import ProductService
-from services.report_service.config import ReportServiceConfig
-from services.report_service.repository import ReportRepository
-from services.report_service.seed import seed_report_db
-from services.report_service.service import ReportService
-from services.research_service.config import ResearchServiceConfig
-from services.research_service.repository import ResearchRepository
-from services.research_service.seed import seed_research_db
-from services.research_service.service import ResearchService
-from services.roadmap_service.config import RoadmapServiceConfig
-from services.roadmap_service.repository import RoadmapRepository
-from services.roadmap_service.seed import seed_roadmap_db
-from services.roadmap_service.service import RoadmapService
-from services.user_service.config import UserServiceConfig
-from services.user_service.repository import UserRepository
-from services.user_service.seed import seed_user_db
-from services.user_service.service import UserService
-from shared.db import connect_sqlite
+from gateway.clients.container import ServiceClients
+from shared.endpoints import SERVICES
+
+if TYPE_CHECKING:
+    from services.analytics_service.service import AnalyticsService
+    from services.audit_service.service import AuditService
+    from services.file_storage_service.service import FileStorageService
+    from services.hypothesis_service.service import HypothesisService
+    from services.idea_portal_service.service import IdeaPortalService
+    from services.integration_service.service import IntegrationService
+    from services.notification_service.service import NotificationService
+    from services.product_service.service import ProductService
+    from services.report_service.service import ReportService
+    from services.research_service.service import ResearchService
+    from services.roadmap_service.service import RoadmapService
+    from services.user_service.service import UserService
 
 
 class MockHypothesisClient(HypothesisClient):
@@ -347,8 +313,8 @@ class MockIdeaPortalClient(IdeaPortalClient):
     def __init__(self, svc: IdeaPortalService) -> None:
         self._svc = svc
 
-    def list_ideas(self):
-        return self._svc.list_ideas()
+    def list_ideas(self, product_id: str | None = None):
+        return self._svc.list_ideas(product_id)
 
     def submit_idea(
         self,
@@ -383,7 +349,7 @@ class MockAuditClient(AuditClient):
     def __init__(self, svc: AuditService) -> None:
         self._svc = svc
 
-    def list_activity_logs(self, entity_type: str, entity_id: str):
+    def list_activity_logs(self, entity_type: str | None = None, entity_id: str | None = None):
         return self._svc.list_activity_logs(entity_type=entity_type, entity_id=entity_id)
 
     def record_action(
@@ -416,83 +382,16 @@ class MockIntegrationClient(IntegrationClient):
         return self._svc.create_external_task(hypothesis_id, idempotency_key)
 
 
-@dataclass(frozen=True)
-class ServiceClients:
-    hypothesis: HypothesisClient
-    research: ResearchClient
-    report: ReportClient
-    roadmap: RoadmapClient
-    analytics: AnalyticsClient
-    product: ProductClient
-    user: UserClient
-    notification: NotificationClient
-    idea_portal: IdeaPortalClient
-    file_storage: FileStorageClient
-    audit: AuditClient
-    integration: IntegrationClient
+
+def make_local_client(name, service):
+    adapter = globals()[f"Mock{SERVICES[name][1]}Client"]
+    return adapter(service)
 
 
 def build_mock_clients() -> ServiceClients:
-    """Инициализирует изолированные БД всех 12 сервисов, сидирует тестовые данные и возвращает mock-клиенты."""
-    h_conn = connect_sqlite(HypothesisServiceConfig().db_path)
-    h_repo = HypothesisRepository(h_conn)
-    seed_hypothesis_db(h_conn)
+    """In-process clients for unit tests."""
+    from services.runtime import open_service
 
-    r_conn = connect_sqlite(ResearchServiceConfig().db_path)
-    r_repo = ResearchRepository(r_conn)
-    seed_research_db(r_conn)
-
-    rep_conn = connect_sqlite(ReportServiceConfig().db_path)
-    rep_repo = ReportRepository(rep_conn)
-    seed_report_db(rep_conn)
-
-    road_conn = connect_sqlite(RoadmapServiceConfig().db_path)
-    road_repo = RoadmapRepository(road_conn)
-    seed_roadmap_db(road_conn)
-
-    ana_conn = connect_sqlite(AnalyticsServiceConfig().db_path)
-    ana_repo = AnalyticsRepository(ana_conn)
-    seed_analytics_db(ana_conn)
-
-    prod_conn = connect_sqlite(ProductServiceConfig().db_path)
-    prod_repo = ProductRepository(prod_conn)
-    seed_product_db(prod_conn)
-
-    usr_conn = connect_sqlite(UserServiceConfig().db_path)
-    usr_repo = UserRepository(usr_conn)
-    seed_user_db(usr_conn)
-
-    not_conn = connect_sqlite(NotificationServiceConfig().db_path)
-    not_repo = NotificationRepository(not_conn)
-    seed_notification_db(not_conn)
-
-    idea_conn = connect_sqlite(IdeaPortalServiceConfig().db_path)
-    idea_repo = IdeaPortalRepository(idea_conn)
-    seed_idea_db(idea_conn)
-
-    fs_conn = connect_sqlite(FileStorageServiceConfig().db_path)
-    fs_repo = FileStorageRepository(fs_conn)
-    seed_file_storage_db(fs_conn)
-
-    aud_conn = connect_sqlite(AuditServiceConfig().db_path)
-    aud_repo = AuditRepository(aud_conn)
-    seed_audit_db(aud_conn)
-
-    intg_conn = connect_sqlite(IntegrationServiceConfig().db_path)
-    intg_repo = IntegrationRepository(intg_conn)
-    seed_integration_db(intg_conn)
-
-    return ServiceClients(
-        hypothesis=MockHypothesisClient(HypothesisService(h_repo)),
-        research=MockResearchClient(ResearchService(r_repo)),
-        report=MockReportClient(ReportService(rep_repo)),
-        roadmap=MockRoadmapClient(RoadmapService(road_repo)),
-        analytics=MockAnalyticsClient(AnalyticsService(ana_repo)),
-        product=MockProductClient(ProductService(prod_repo)),
-        user=MockUserClient(UserService(usr_repo)),
-        notification=MockNotificationClient(NotificationService(not_repo)),
-        idea_portal=MockIdeaPortalClient(IdeaPortalService(idea_repo)),
-        file_storage=MockFileStorageClient(FileStorageService(fs_repo)),
-        audit=MockAuditClient(AuditService(aud_repo)),
-        integration=MockIntegrationClient(IntegrationService(intg_repo)),
-    )
+    return ServiceClients(**{
+        name: make_local_client(name, open_service(name)[1]) for name in SERVICES
+    })

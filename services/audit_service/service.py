@@ -13,7 +13,7 @@ class AuditService:
     def __init__(self, repo: AuditRepository) -> None:
         self._repo = repo
 
-    def list_activity_logs(self, entity_type: str, entity_id: str) -> list[ActivityLogModel]:
+    def list_activity_logs(self, entity_type: str | None = None, entity_id: str | None = None) -> list[ActivityLogModel]:
         return self._repo.list_logs(entity_type=entity_type, entity_id=entity_id)
 
     def record_action(

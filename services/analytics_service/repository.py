@@ -27,6 +27,13 @@ class AnalyticsRepository:
             );
             """
         )
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(analytics_read_model)")}
+        if "priority" not in columns:
+            conn.execute("ALTER TABLE analytics_read_model ADD COLUMN priority TEXT NOT NULL DEFAULT ''")
+            conn.execute(
+                "UPDATE analytics_read_model SET priority = 'P1' "
+                "WHERE hypothesis_id IN ('hyp-001', 'hyp-002')"
+            )
         self._conn.commit()
 
     def list_metrics(

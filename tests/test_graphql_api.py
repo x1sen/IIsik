@@ -58,7 +58,7 @@ def test_query_research_and_duplicates_and_lists(client: TestClient):
         status
         hypothesis { id title }
         assignee { id name }
-        report { id conclusion fileUrl }
+        reports { id conclusion fileUrl }
       }
       findDuplicateHypotheses(input: {
         title: "Упрощение анкеты онлайн-кредита",
@@ -69,7 +69,7 @@ def test_query_research_and_duplicates_and_lists(client: TestClient):
         title
         similarity
       }
-      roadmap { id hypothesisTitle duration dependencies assignee { name } }
+      roadmap(productId: "prod-001", quarter: "2026-Q4") { id hypothesisTitle duration dependencies assignee { name } }
       dashboardMetrics(productId: "prod-001") { metricType value }
       myNotifications(userId: "user-001", unreadOnly: true) { id message }
       activityLogs(entityType: "HYPOTHESIS", entityId: "hyp-001") { action }
@@ -80,9 +80,9 @@ def test_query_research_and_duplicates_and_lists(client: TestClient):
     body = resp.json()
     assert "errors" not in body
     data = body["data"]
-    assert data["research"]["report"]["id"] == "rep-001"
+    assert data["research"]["reports"][0]["id"] == "rep-001"
     assert data["findDuplicateHypotheses"][0]["hypothesisId"] == "hyp-001"
-    assert len(data["roadmap"]) == 2
+    assert len(data["roadmap"]) == 1
     assert len(data["dashboardMetrics"]) == 2
     assert len(data["myNotifications"]) == 1
     assert len(data["activityLogs"]) == 2

@@ -5,6 +5,8 @@ import sqlite3
 
 def seed_research_db(conn: sqlite3.Connection) -> None:
     if conn.execute("SELECT COUNT(*) FROM researches").fetchone()[0] > 0:
+        conn.execute("INSERT INTO research_designs (id, research_id, goal, questions, success_criteria, user_stories) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM researches WHERE id = 'res-002') AND NOT EXISTS (SELECT 1 FROM research_designs WHERE research_id = 'res-002' OR id = 'des-002')", ('des-002', 'res-002', 'Оценить заметность категорий повышенного кэшбэка', 'Где клиенты ищут категории? Замечают ли они подсказки на главном экране?', 'Не менее 70% участников правильно указывают, где посмотреть категории', 'Как держатель карты, я хочу видеть активные категории перед оплатой'))
+        conn.commit()
         return
 
     conn.executemany(
@@ -75,4 +77,5 @@ def seed_research_db(conn: sqlite3.Connection) -> None:
             ("note-001", "res-001", "Проведено 10 из 12 запланированных интервью.", "user-002", "2026-10-10T16:40:00Z"),
         ],
     )
+    conn.execute("INSERT INTO research_designs (id, research_id, goal, questions, success_criteria, user_stories) SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM researches WHERE id = 'res-002') AND NOT EXISTS (SELECT 1 FROM research_designs WHERE research_id = 'res-002' OR id = 'des-002')", ('des-002', 'res-002', 'Оценить заметность категорий повышенного кэшбэка', 'Где клиенты ищут категории? Замечают ли они подсказки на главном экране?', 'Не менее 70% участников правильно указывают, где посмотреть категории', 'Как держатель карты, я хочу видеть активные категории перед оплатой'))
     conn.commit()

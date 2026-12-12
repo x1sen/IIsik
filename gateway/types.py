@@ -579,18 +579,18 @@ class ResearchType:
         ]
 
     @strawberry.field
-    def report(self, info: Info) -> Optional[ReportType]:
+    def reports(self, info: Info) -> list[ReportType]:
         r = info.context["clients"].report.get_report_by_research(str(self.id))
         if not r:
-            return None
-        return ReportType(
+            return []
+        return [ReportType(
             id=strawberry.ID(r.id),
             research_id=strawberry.ID(r.research_id),
             conclusion=r.conclusion,
             recommendations=r.recommendations,
             file_url=r.file_url,
             created_at=r.created_at,
-        )
+        )]
 
 
 @strawberry.type

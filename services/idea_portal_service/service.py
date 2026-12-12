@@ -12,8 +12,8 @@ class IdeaPortalService:
     def __init__(self, repo: IdeaPortalRepository) -> None:
         self._repo = repo
 
-    def list_ideas(self) -> list[IdeaModel]:
-        return self._repo.list_ideas()
+    def list_ideas(self, product_id: str | None = None) -> list[IdeaModel]:
+        return self._repo.list_ideas(product_id)
 
     def submit_idea(
         self,

@@ -22,10 +22,18 @@ class IdeaPortalRepository:
             );
             """
         )
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(ideas)")}
+        if "product_id" not in columns:
+            conn.execute("ALTER TABLE ideas ADD COLUMN product_id TEXT NOT NULL DEFAULT ''")
+        if "expected_effect" not in columns:
+            conn.execute("ALTER TABLE ideas ADD COLUMN expected_effect TEXT NOT NULL DEFAULT ''")
         self._conn.commit()
 
-    def list_ideas(self) -> list[IdeaModel]:
-        rows = self._conn.execute("SELECT * FROM ideas").fetchall()
+    def list_ideas(self, product_id: str | None = None) -> list[IdeaModel]:
+        rows = self._conn.execute(
+            "SELECT * FROM ideas WHERE (? IS NULL OR product_id = ?) ORDER BY id",
+            (product_id, product_id),
+        ).fetchall()
         return [IdeaModel(**dict(r)) for r in rows]
 
     def create_idea(self, idea: IdeaModel) -> IdeaModel:

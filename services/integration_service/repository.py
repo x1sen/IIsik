@@ -22,6 +22,11 @@ class IntegrationRepository:
             );
             """
         )
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(backlog_tasks)")}
+        if "idempotency_key" not in columns:
+            conn.execute("ALTER TABLE backlog_tasks ADD COLUMN idempotency_key TEXT")
+            conn.execute("UPDATE backlog_tasks SET idempotency_key = hypothesis_id")
+            conn.execute("CREATE UNIQUE INDEX backlog_tasks_idempotency ON backlog_tasks(idempotency_key)")
         self._conn.commit()
 
     def get_by_hypothesis(self, hypothesis_id: str) -> Optional[BacklogTaskModel]:

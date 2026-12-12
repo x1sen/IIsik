@@ -23,10 +23,10 @@ class AuditRepository:
         )
         self._conn.commit()
 
-    def list_logs(self, entity_type: str, entity_id: str) -> list[ActivityLogModel]:
+    def list_logs(self, entity_type: str | None = None, entity_id: str | None = None) -> list[ActivityLogModel]:
         rows = self._conn.execute(
-            "SELECT * FROM activity_logs WHERE entity_type = ? AND entity_id = ? ORDER BY timestamp ASC",
-            (entity_type, entity_id),
+            "SELECT * FROM activity_logs WHERE (? IS NULL OR entity_type = ?) AND (? IS NULL OR entity_id = ?) ORDER BY timestamp ASC",
+            (entity_type, entity_type, entity_id, entity_id),
         ).fetchall()
         return [ActivityLogModel(**dict(r)) for r in rows]
 

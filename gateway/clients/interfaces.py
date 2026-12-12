@@ -232,7 +232,7 @@ class NotificationClient(ABC):
 
 class IdeaPortalClient(ABC):
     @abstractmethod
-    def list_ideas(self) -> list[IdeaModel]: ...
+    def list_ideas(self, product_id: str | None = None) -> list[IdeaModel]: ...
 
     @abstractmethod
     def submit_idea(
@@ -254,7 +254,7 @@ class FileStorageClient(ABC):
 
 class AuditClient(ABC):
     @abstractmethod
-    def list_activity_logs(self, entity_type: str, entity_id: str) -> list[ActivityLogModel]: ...
+    def list_activity_logs(self, entity_type: str | None = None, entity_id: str | None = None) -> list[ActivityLogModel]: ...
 
     @abstractmethod
     def record_action(
